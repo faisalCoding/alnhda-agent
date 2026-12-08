@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@source "../views";
+@source "../js";
+
+@theme {
+    --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+    --color-brand-500: oklch(0.62 0.12 175);
+    --color-brand-600: oklch(0.55 0.12 175);
+}
+
+.chat-markdown p + p,
+.chat-markdown ul,
+.chat-markdown ol {
+    margin-top: 0.5rem;
+}
+
+.chat-markdown ul {
+    list-style: disc;
+    padding-inline-start: 1.25rem;
+}
+
+.chat-markdown ol {
+    list-style: decimal;
+    padding-inline-start: 1.25rem;
+}
+
+.chat-markdown a {
+    text-decoration: underline;
+}
