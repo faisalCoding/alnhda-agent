@@ -176,11 +176,12 @@ function MessageBubble({ message }: { message: ChatMessage }) {
 }
 
 function ApprovalCard({ approval, decided, onApprove, onReject }: { approval: PendingApproval; decided: boolean; onApprove: () => void; onReject: () => void }) {
-  const { title, rows } = describeApproval(approval);
+  const { title, rows, deletes } = describeApproval(approval);
 
   return (
-    <PopIn style={[styles.approval, decided && styles.decided]}>
-      <Text style={styles.bold}>✋ يحتاج موافقتك: {title}</Text>
+    <PopIn style={[styles.approval, deletes && styles.approvalDanger, decided && styles.decided]}>
+      <Text style={styles.bold}>{deletes ? '⚠️ حذف يحتاج موافقتك' : '✋ يحتاج موافقتك'}: {title}</Text>
+      {deletes && <Text style={styles.dangerNote}>تُحفظ نسخة ويمكن التراجع عنه لاحقًا.</Text>}
       <ScrollView style={styles.arguments} nestedScrollEnabled>
         {rows.map(([field, value]) => (
           <View key={field} style={styles.argumentRow}>
@@ -190,8 +191,8 @@ function ApprovalCard({ approval, decided, onApprove, onReject }: { approval: Pe
         ))}
       </ScrollView>
       <View style={styles.row}>
-        <Pressable disabled={decided} onPress={onApprove} style={({ pressed }) => [styles.sendButton, decided && styles.disabled, pressed && styles.pressed]}>
-          <Text style={styles.sendText}>موافقة</Text>
+        <Pressable disabled={decided} onPress={onApprove} style={({ pressed }) => [styles.sendButton, deletes && styles.dangerButton, decided && styles.disabled, pressed && styles.pressed]}>
+          <Text style={styles.sendText}>{deletes ? 'احذف' : 'موافقة'}</Text>
         </Pressable>
         <Pressable disabled={decided} onPress={onReject} style={[styles.outlineButton, decided && styles.disabled]}>
           <Text style={styles.bold}>رفض</Text>
@@ -230,6 +231,9 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.96 }], opacity: 0.85 },
   chipRunning: { backgroundColor: '#e6f5f2', color: colors.brandDark },
   decided: { opacity: 0.6 },
+  approvalDanger: { backgroundColor: '#fef2f2', borderColor: '#fca5a5' },
+  dangerButton: { backgroundColor: colors.danger },
+  dangerNote: { color: colors.danger, fontSize: 12 },
   argumentRow: { backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 6, gap: 2 },
   argumentValue: { color: colors.text, fontSize: 14, textAlign: 'right', writingDirection: 'rtl' },
   footer: { gap: 12 },

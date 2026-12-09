@@ -45,6 +45,7 @@ test('lists what an approval would change, field by field', () => {
   });
 
   expect(title).toBe('تعديل بيانات: الوحدات');
+  expect(describeApproval({ id: 'call-2', tool: 'delete_site_record', arguments: { data: 'units', id: 12 } }).deletes).toBe(true);
   expect(rows).toEqual([
     ['id', '12'],
     ['price', '1850000'],
