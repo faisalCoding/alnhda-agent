@@ -21,6 +21,9 @@ const LABELS: Record<string, string> = {
   get_site_record: 'قراءة سجل',
   update_site_record: 'تعديل بيانات',
   create_site_record: 'إضافة بيانات',
+  delete_site_record: 'حذف',
+  restore_site_record: 'استرجاع محذوف',
+  list_deleted_site_records: 'قراءة المحذوفات',
 };
 
 /**
@@ -57,6 +60,8 @@ export const DATA_LABELS: Record<string, string> = {
   subscriptions: 'الاشتراكات',
   useful_links: 'روابط مفيدة',
   backlinks: 'الروابط الخلفية',
+  articles: 'المقالات',
+  faq_entries: 'الأسئلة الشائعة',
 };
 
 function bareName(name: string): string {
@@ -73,7 +78,7 @@ export function toolLabel(name: string, args?: Record<string, unknown>): string 
 /**
  * What an approval would change, as label/value rows a person can check.
  */
-export function describeApproval(approval: PendingApproval): { title: string; rows: Array<[string, string]> } {
+export function describeApproval(approval: PendingApproval): { title: string; rows: Array<[string, string]>; deletes: boolean } {
   const args = { ...approval.arguments };
   const rows: Array<[string, string]> = [];
   const payload = (args.changes ?? args.values) as unknown;
@@ -98,7 +103,7 @@ export function describeApproval(approval: PendingApproval): { title: string; ro
     }
   }
 
-  return { title: toolLabel(approval.tool, approval.arguments), rows };
+  return { title: toolLabel(approval.tool, approval.arguments), rows, deletes: bareName(approval.tool) === 'delete_site_record' };
 }
 
 function stringify(value: unknown): string {
