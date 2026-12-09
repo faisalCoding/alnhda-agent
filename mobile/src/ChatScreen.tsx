@@ -23,7 +23,7 @@ type Props = {
 };
 
 export function ChatScreen({ chat, token, user, onNewConversation, onSignOut }: Props) {
-  const thread = useChat(chat, { headers: authHeaders(token) });
+  const thread = useChat(chat, { headers: authHeaders(token), credentials: 'omit' });
   const { draft, setDraft, submit } = useChatComposer(thread.store);
   const list = useRef<FlatList<ChatMessage>>(null);
 
