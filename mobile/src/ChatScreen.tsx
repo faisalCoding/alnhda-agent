@@ -1,10 +1,18 @@
-import { type ChatMessage, type ChatPayload, type PendingApproval, useChat, useChatComposer } from '@laravel/converse-react';
+import { type ChatMessage, type ChatPayload, isAwaitingNextPart, type PendingApproval, useChat, useChatComposer } from '@laravel/converse-react';
 import { useEffect, useRef } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authHeaders, type SignedInUser } from './api';
+import { Orb, PopIn, Pulse, RiseIn, TypingDots } from './motion';
 import { colors } from './theme';
-import { plainText, toolLabel } from './toolLabels';
+import { describeApproval, plainText, toolLabel } from './toolLabels';
+
+const SUGGESTIONS = [
+  'ما رخصة إعلان فيلا B؟',
+  'اعرض الوحدات المتاحة وأسعارها',
+  'كم زائرًا دخل الموقع هذا الأسبوع؟',
+  'ما رخص الإعلان التي تنتهي قريبًا؟',
+];
 
 type Props = {
   chat: ChatPayload;
@@ -24,6 +32,8 @@ export function ChatScreen({ chat, token, user, onNewConversation, onSignOut }: 
   }, [thread.messages, thread.pendingApprovals]);
 
   const hasMessageError = thread.messages.some((message) => message.error);
+  const last = thread.messages.at(-1);
+  const thinking = thread.streaming && (last === undefined || last.role === 'user' || isAwaitingNextPart(last));
 
   function send() {
     if (draft.trim() !== '' && !thread.streaming) {
@@ -34,9 +44,12 @@ export function ChatScreen({ chat, token, user, onNewConversation, onSignOut }: 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>مساعد كيان النهضة</Text>
-          <Text style={styles.muted}>{user.name}</Text>
+        <View style={styles.row}>
+          <Orb active={thread.streaming} />
+          <View>
+            <Text style={styles.title}>مساعد كيان النهضة</Text>
+            <Text style={styles.muted}>{thread.streaming ? 'يعمل الآن…' : user.name}</Text>
+          </View>
         </View>
         <View style={styles.row}>
           <Pressable style={styles.outlineButton} onPress={onNewConversation}>
@@ -57,12 +70,30 @@ export function ChatScreen({ chat, token, user, onNewConversation, onSignOut }: 
           keyExtractor={(message) => message.key}
           renderItem={({ item }) => <MessageBubble message={item} />}
           ListEmptyComponent={
-            <Text style={styles.empty}>
-              اسألني عن زيارات الموقع أو طلبات التواصل، أو اطلب مقالًا أو جوابًا لسؤال شائع. أي تعديل على الموقع ينتظر موافقتك.
-            </Text>
+            <RiseIn style={styles.emptyBox}>
+              <Orb size={64} active />
+              <Text style={styles.empty}>
+                اسألني عن أي شيء في الموقع: المشاريع والوحدات ورخص الإعلان والزيارات والمقالات. أي تعديل ينتظر موافقتك.
+              </Text>
+              <View style={styles.suggestions}>
+                {SUGGESTIONS.map((suggestion, index) => (
+                  <RiseIn key={suggestion} delay={150 + index * 80}>
+                    <Pressable style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]} onPress={() => submit(suggestion)}>
+                      <Text style={styles.suggestionText}>{suggestion}</Text>
+                    </Pressable>
+                  </RiseIn>
+                ))}
+              </View>
+            </RiseIn>
           }
           ListFooterComponent={
             <View style={styles.footer}>
+              {thinking && (
+                <RiseIn>
+                  <TypingDots />
+                </RiseIn>
+              )}
+
               {hasMessageError && thread.can.retry && !thread.streaming && (
                 <Pressable onPress={() => void thread.retry()}>
                   <Text style={styles.link}>أعد المحاولة</Text>
@@ -107,7 +138,7 @@ export function ChatScreen({ chat, token, user, onNewConversation, onSignOut }: 
               <Text style={styles.bold}>إيقاف</Text>
             </Pressable>
           ) : (
-            <Pressable style={[styles.sendButton, draft.trim() === '' && styles.disabled]} onPress={send} disabled={draft.trim() === ''}>
+            <Pressable style={({ pressed }) => [styles.sendButton, draft.trim() === '' && styles.disabled, pressed && styles.pressed]} onPress={send} disabled={draft.trim() === ''}>
               <Text style={styles.sendText}>إرسال</Text>
             </Pressable>
           )}
@@ -121,14 +152,16 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   const mine = message.role === 'user';
 
   return (
-    <View style={[styles.message, mine ? styles.alignStart : styles.alignEnd]}>
+    <RiseIn style={[styles.message, mine ? styles.alignStart : styles.alignEnd]}>
       {message.toolCalls.map((call) => (
-        <Text key={call.id} style={styles.chip}>
-          {toolLabel(call.name)}
-          {call.state === 'running' ? '…' : ''}
-          {call.state === 'denied' ? ' (رُفض)' : ''}
-          {call.state === 'error' ? ' (تعذّر)' : ''}
-        </Text>
+        <Pulse key={call.id} active={call.state === 'running'}>
+          <Text style={[styles.chip, call.state === 'running' && styles.chipRunning]}>
+            {call.state === 'running' ? '⟳ ' : call.state === 'complete' ? '✓ ' : call.state === 'denied' ? '✕ ' : '• '}
+            {toolLabel(call.name, call.arguments)}
+            {call.state === 'denied' ? ' (رُفض)' : ''}
+            {call.state === 'error' ? ' (تعذّر)' : ''}
+          </Text>
+        </Pulse>
       ))}
       {message.content !== '' && (
         <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
@@ -138,26 +171,33 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         </View>
       )}
       {message.error && <Text style={styles.errorText}>تعذّر الرد على هذه الرسالة. حاول مرة أخرى بعد قليل.</Text>}
-    </View>
+    </RiseIn>
   );
 }
 
 function ApprovalCard({ approval, decided, onApprove, onReject }: { approval: PendingApproval; decided: boolean; onApprove: () => void; onReject: () => void }) {
+  const { title, rows } = describeApproval(approval);
+
   return (
-    <View style={styles.approval}>
-      <Text style={styles.bold}>يحتاج موافقتك: {toolLabel(approval.tool)}</Text>
+    <PopIn style={[styles.approval, decided && styles.decided]}>
+      <Text style={styles.bold}>✋ يحتاج موافقتك: {title}</Text>
       <ScrollView style={styles.arguments} nestedScrollEnabled>
-        <Text style={styles.code}>{JSON.stringify(approval.arguments, null, 2)}</Text>
+        {rows.map(([field, value]) => (
+          <View key={field} style={styles.argumentRow}>
+            <Text style={styles.code}>{field}</Text>
+            <Text style={styles.argumentValue}>{value}</Text>
+          </View>
+        ))}
       </ScrollView>
       <View style={styles.row}>
-        <Pressable disabled={decided} onPress={onApprove} style={[styles.sendButton, decided && styles.disabled]}>
+        <Pressable disabled={decided} onPress={onApprove} style={({ pressed }) => [styles.sendButton, decided && styles.disabled, pressed && styles.pressed]}>
           <Text style={styles.sendText}>موافقة</Text>
         </Pressable>
         <Pressable disabled={decided} onPress={onReject} style={[styles.outlineButton, decided && styles.disabled]}>
           <Text style={styles.bold}>رفض</Text>
         </Pressable>
       </View>
-    </View>
+    </PopIn>
   );
 }
 
@@ -182,7 +222,16 @@ const styles = StyleSheet.create({
   outlineButton: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.card },
   plainButton: { paddingHorizontal: 8, paddingVertical: 8 },
   list: { flexGrow: 1, gap: 14, padding: 16 },
-  empty: { margin: 'auto', marginTop: 80, maxWidth: 300, textAlign: 'center', color: colors.muted, lineHeight: 24 },
+  emptyBox: { alignItems: 'center', gap: 18, marginTop: 60, paddingHorizontal: 8 },
+  empty: { maxWidth: 320, textAlign: 'center', color: colors.muted, lineHeight: 24 },
+  suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  suggestion: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 },
+  suggestionText: { color: colors.text, fontSize: 14 },
+  pressed: { transform: [{ scale: 0.96 }], opacity: 0.85 },
+  chipRunning: { backgroundColor: '#e6f5f2', color: colors.brandDark },
+  decided: { opacity: 0.6 },
+  argumentRow: { backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 6, gap: 2 },
+  argumentValue: { color: colors.text, fontSize: 14, textAlign: 'right', writingDirection: 'rtl' },
   footer: { gap: 12 },
   message: { gap: 6 },
   alignStart: { alignItems: 'flex-start' },
