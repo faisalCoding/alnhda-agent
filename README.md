@@ -5,7 +5,7 @@
 - **Laravel AI SDK**: الوكيل `App\Ai\Agents\SiteManager` (Gemini افتراضيًا).
 - **Laravel MCP**: يستدعي أدوات الموقع من خادم MCP في `panel.kayanalnhda.sa/mcp/site-control`. كل أداة تعدّل الموقع تنتظر موافقتك.
 - **Laravel Converse**: قناتان `web` (بث مباشر) و`mobile` (استطلاع)، محميتان بتوكن Sanctum.
-- **الواجهات**: صفحة React على `/` للمتصفح، وتطبيق React Native (بدون Expo) في `mobile/` لأندرويد.
+- **الواجهة**: كود React Native واحد (بدون Expo) في `mobile/`، يُبنى لأندرويد بـ React Native CLI وللمتصفح بـ react-native-web، ويُقدَّم على `/`.
 
 ## الخادم
 
@@ -15,7 +15,7 @@ cp .env.example .env && php artisan key:generate
 # ضع GEMINI_API_KEY و SITE_CONTROL_MCP_TOKEN في .env
 #   التوكن من الموقع: php artisan site-control:token
 php artisan migrate --force
-npm ci && npm run build
+(cd mobile && npm ci && npm run build:web)   # نسخة الويب إلى public/app
 php artisan config:cache && php artisan route:cache
 php artisan agent:user you@example.com --name="الاسم" --password="كلمة-مرور-طويلة"
 ```
@@ -57,4 +57,8 @@ npx react-native run-android        # تشغيل على هاتف موصول أو
 
 بدون المفتاح يُوقَّع الإصدار بمفتاح التطوير، وهذا يكفي للتجربة فقط.
 
-فحوصات التطبيق: `npm run lint && npx tsc --noEmit && npm test`.
+فحوصات التطبيق: `npm run lint && npm run typecheck && npm test`.
+
+### نسخة الويب
+
+نفس الكود يُبنى للمتصفح: `cd mobile && npm run build:web` (يكتب إلى `public/app`). الملفات الخاصة بالويب تنتهي بـ `.web.ts` (التخزين في المتصفح، واتصال البث `web`)، وملفات الهاتف بدونها (Keystore، واتصال `mobile`).

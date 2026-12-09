@@ -1,8 +1,6 @@
 import type { ChatPayload } from '@laravel/converse-react';
-import * as Keychain from 'react-native-keychain';
-import { API_BASE } from './config';
-
-const TOKEN_SERVICE = 'alnhda-agent-token';
+import { API_BASE, CHAT_CONNECTION, DEVICE_NAME } from './config';
+import { clearToken, readToken, writeToken } from './tokenStore';
 
 export type SignedInUser = { id: number; name: string; email: string };
 
@@ -12,21 +10,16 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * The token lives in the Android Keystore, not in plain app storage.
- */
-export async function storedToken(): Promise<string | null> {
-  const saved = await Keychain.getGenericPassword({ service: TOKEN_SERVICE });
-
-  return saved ? saved.password : null;
+export function storedToken(): Promise<string | null> {
+  return readToken();
 }
 
-async function saveToken(token: string): Promise<void> {
-  await Keychain.setGenericPassword('token', token, { service: TOKEN_SERVICE });
+function saveToken(token: string): Promise<void> {
+  return writeToken(token);
 }
 
-export async function forgetToken(): Promise<void> {
-  await Keychain.resetGenericPassword({ service: TOKEN_SERVICE });
+export function forgetToken(): Promise<void> {
+  return clearToken();
 }
 
 export function authHeaders(token: string): Record<string, string> {
@@ -39,6 +32,7 @@ async function request<T>(path: string, init: RequestInit = {}, token?: string |
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
+      credentials: 'omit',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
@@ -65,7 +59,7 @@ async function request<T>(path: string, init: RequestInit = {}, token?: string |
 export async function signIn(email: string, password: string): Promise<{ token: string; user: SignedInUser }> {
   const result = await request<{ token: string; user: SignedInUser }>('/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password, device_name: 'android' }),
+    body: JSON.stringify({ email, password, device_name: DEVICE_NAME }),
   });
 
   await saveToken(result.token);
@@ -83,5 +77,5 @@ export function fetchMe(token: string): Promise<{ user: SignedInUser }> {
 }
 
 export function fetchChat(token: string, fresh = false): Promise<ChatPayload> {
-  return request(`/chat/mobile${fresh ? '?new=1' : ''}`, {}, token);
+  return request(`/chat/${CHAT_CONNECTION}${fresh ? '?new=1' : ''}`, {}, token);
 }

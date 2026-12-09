@@ -1,0 +1,28 @@
+html,
+body,
+#app {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: #f7f7f8;
+    font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+}
+
+#app {
+    display: flex;
+    flex-direction: column;
+    max-width: 48rem;
+    margin-inline: auto;
+}
+
+textarea,
+input {
+    font-family: inherit;
+}
+
+textarea:focus,
+input:focus {
+    outline: none;
+}
